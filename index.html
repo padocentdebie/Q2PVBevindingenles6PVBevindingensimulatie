@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PV BEVINDINGEN | LIVE FEED</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; user-select: none; }
+        .decor-minimal { border: 1px solid #334155; background: #1e293b; }
+        .input-area { border-bottom: 2px solid #ef4444; }
+        .feedback-bubble { border-left: 3px solid #22c55e; background: #0f172a; }
+        .leerpunt-row { border-top: 1px dashed #64748b; }
+    </style>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBEod8zm1jvvkmPbe6cA_SQo2U_esC9yTY",
+            databaseURL: "https://aangiftebotje-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "aangiftebotje"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.verzendPV = () => {
+            const naam = document.getElementById('naam').value.toUpperCase();
+            const klas = document.getElementById('klasSelect').value;
+            const tekst = document.getElementById('pvTekst').value;
+
+            if(!naam || !tekst) return alert("Identificatie en PV-tekst verplicht.");
+
+            push(ref(db, `lessen/${klas}/pv_feed`), {
+                agent: naam,
+                inhoud: tekst,
+                tijd: serverTimestamp()
+            });
+            document.getElementById('pvTekst').value = "";
+        };
+
+        window.geefFeedback = (pvId, agentNaam) => {
+            const fbTekst = prompt(`Feedback voor Agent ${agentNaam}:`);
+            if(fbTekst) {
+                push(ref(db, `lessen/${document.getElementById('klasSelect').value}/pv_feed/${pvId}/feedback`), {
+                    collega: "COLLEGA",
+                    bericht: fbTekst
+                });
+            }
+        };
+
+        window.noterLeerpunt = () => {
+            const punt = document.getElementById('leerpuntInput').value;
+            const klas = document.getElementById('klasSelect').value;
+            if(!punt) return;
+
+            push(ref(db, `lessen/${klas}/leerpunten`), {
+                tekst: punt,
+                tijd: serverTimestamp()
+            });
+            document.getElementById('leerpuntInput').value = "";
+        };
+
+        // Live Feeds laden
+        document.getElementById('klasSelect').onchange = () => {
+            const klas = document.getElementById('klasSelect').value;
+            
+            // PV & Feedback Feed
+            onValue(ref(db, `lessen/${klas}/pv_feed`), (snap) => {
+                const container = document.getElementById('liveFeed');
+                container.innerHTML = "";
+                const data = snap.val();
+                if(data) {
+                    Object.entries(data).reverse().forEach(([id, pv]) => {
+                        let fbHtml = "";
+                        if(pv.feedback) {
+                            Object.values(pv.feedback).forEach(f => {
+                                fbHtml += `<div class="feedback-bubble p-3 mt-2 text-[10px] italic text-green-400">>> REVISIE: ${f.bericht}</div>`;
+                            });
+                        }
+                        container.innerHTML += `
+                            <div class="decor-minimal p-6 rounded-lg mb-4">
+                                <div class="flex justify-between border-b border-slate-700 pb-2 mb-3">
+                                    <span class="text-red-500 font-black tracking-tighter">PV_${pv.agent}</span>
+                                    <button onclick="geefFeedback('${id}', '${pv.agent}')" class="text-[9px] bg-slate-700 px-2 py-1 rounded hover:bg-green-900 transition">FEEDBACK GEVEN</button>
+                                </div>
+                                <p class="text-sm leading-relaxed">${pv.inhoud}</p>
+                                ${fbHtml}
+                            </div>`;
+                    });
+                }
+            });
+
+            // Leerpunten Feed
+            onValue(ref(db, `lessen/${klas}/leerpunten`), (snap) => {
+                const lpContainer = document.getElementById('leerpuntenFeed');
+                lpContainer.innerHTML = "";
+                if(snap.val()) {
+                    Object.values(snap.val()).reverse().forEach(lp => {
+                        lpContainer.innerHTML += `<div class="leerpunt-row py-2 text-[11px] text-yellow-500 font-bold">L-PUNT: ${lp.tekst}</div>`;
+                    });
+                }
+            });
+        };
+    </script>
+</head>
+<body class="p-6">
+
+    <div class="max-w-4xl mx-auto">
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <input type="text" id="naam" placeholder="AGENT NAAM" class="bg-transparent border-b border-slate-700 p-2 outline-none uppercase font-black text-red-500">
+            <select id="klasSelect" class="bg-transparent border-b border-slate-700 p-2 outline-none font-bold">
+                <option value="">SELECTEER KLAS (NATO)</option>
+                <option value="ALFA">ALFA</option><option value="BRAVO">BRAVO</option><option value="CHARLIE">CHARLIE</option>
+                <option value="DELTA">DELTA</option><option value="ECHO">ECHO</option><option value="FOXTROT">FOXTROT</option>
+                <option value="GOLF">GOLF</option><option value="HOTEL">HOTEL</option><option value="JULIETT">JULIETT</option>
+                <option value="KILO">KILO</option><option value="LIMA">LIMA</option><option value="MIKE">MIKE</option>
+                <option value="NOVEMBER">NOVEMBER</option><option value="OSCAR">OSCAR</option><option value="PAPA">PAPA</option>
+                <option value="QUEBEC">QUEBEC</option><option value="ROMEO">ROMEO</option><option value="SIERRA">SIERRA</option>
+                <option value="TANGO">TANGO</option><option value="UNIFORM">UNIFORM</option><option value="VICTOR">VICTOR</option>
+                <option value="WHISKEY">WHISKEY</option><option value="X-RAY">X-RAY</option><option value="YANKEE">YANKEE</option>
+                <option value="ZULU">ZULU</option>
+            </select>
+        </div>
+
+        <div class="decor-minimal p-6 rounded-xl mb-10">
+            <h3 class="text-[10px] font-black opacity-50 mb-4 tracking-widest">INVOER: PV VAN BEVINDINGEN</h3>
+            <textarea id="pvTekst" rows="5" class="w-full bg-slate-900/50 p-4 rounded border border-slate-700 outline-none text-sm mb-4" placeholder="Typ hier de feitelijke bevindingen (filmisch in ovt)..."></textarea>
+            <button onclick="verzendPV()" class="w-full bg-red-600 hover:bg-red-700 p-3 rounded font-black text-xs transition">VERZEND NAAR LIVEFEED</button>
+        </div>
+
+        <h3 class="text-[10px] font-black opacity-50 mb-4 tracking-widest text-center italic">-- OPERATIONELE LIVEFEED --</h3>
+        <div id="liveFeed" class="space-y-4 mb-12"></div>
+
+        <div class="border-t-2 border-slate-800 pt-10">
+            <div class="decor-minimal p-6 rounded-xl border-yellow-900/30">
+                <h3 class="text-[10px] font-black text-yellow-500 mb-4 tracking-widest">STRATEGISCHE LEERPUNTEN</h3>
+                <div class="flex gap-2 mb-6">
+                    <input type="text" id="leerpuntInput" placeholder="Noteer leerpunt na feedback..." class="flex-1 bg-transparent border-b border-slate-700 p-2 outline-none text-xs">
+                    <button onclick="noterLeerpunt()" class="bg-yellow-600 px-4 py-2 rounded text-[10px] font-black">VASTLEGGEN</button>
+                </div>
+                <div id="leerpuntenFeed" class="space-y-1"></div>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
